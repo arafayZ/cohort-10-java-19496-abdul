@@ -17,6 +17,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
 
+    // 1. Registration Logic (Collision Check ke sath)
     public String registerUser(RegisterRequest request) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new RuntimeException("Email is already in use!");
@@ -37,6 +38,7 @@ public class AuthService {
         return "User registered successfully!";
     }
 
+    // 2. Login Logic (Collision Prevention aur Generic Error ke sath)
     public String loginUser(LoginRequest request) {
         User user;
         if (request.getEmail().contains("@")) {
@@ -47,10 +49,23 @@ public class AuthService {
                     .orElseThrow(() -> new RuntimeException("Invalid email or password"));
         }
 
+        // Check karein ke user ne Email daala hai ya Phone Number
+        if (request.getEmail().contains("@")) {
+            // Agar Email hai to sirf Email column se dhoondein
+            user = userRepository.findByEmail(request.getEmail())
+                    .orElseThrow(() -> new RuntimeException("Invalid email or password"));
+        } else {
+            // Agar Phone number hai to sirf Phone column se dhoondein
+            user = userRepository.findByPhoneNumber(request.getEmail())
+                    .orElseThrow(() -> new RuntimeException("Invalid email or password"));
+        }
+
+        // Password verify karein
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             throw new RuntimeException("Invalid email or password");
         }
 
+        // Token return karein
         return jwtUtil.generateToken(user.getEmail());
     }
 }
